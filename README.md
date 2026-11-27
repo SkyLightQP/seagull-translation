@@ -2,7 +2,7 @@
 	<img src="static/icons/icon-128.png" alt="Seagull Translator logo" width="96" height="96">
 </p>
 
-<h1 align="center">Seagull Translator</h1>
+<h1 align="center">Seagull Translator (갈매기)</h1>
 
 <p align="center">A Chrome extension that translates web pages in place with the local Claude Code CLI</p>
 
@@ -25,13 +25,14 @@ Extension (content script) → service worker → Native Messaging host (Node) �
 
 ## Requirements
 
-- Windows 10 or 11. The host install script supports only the Windows registry.
-- Chrome, Edge, or Chromium
+- **Windows 10 or 11. The host install script supports only the Windows registry.**
+  - Linux and MacOS are not supported. If code to run `claude -p` is implemented, it will be available.
+- Chromium (Chrome, Edge, etc.)
 - Node.js 24 or later
 - pnpm 11
-- Claude Code CLI. The `claude` command must be installed as `claude.exe`, and you must be logged in.
+- Claude Code CLI. (you must be logged in.)
 
-## Development setup
+## Getting started
 
 1. Install the dependencies.
 
