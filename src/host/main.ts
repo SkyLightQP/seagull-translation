@@ -2,12 +2,12 @@ import { createHash } from "node:crypto"
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { z } from "zod"
+import * as z from "zod/mini"
 import { parseHostRequest, type HostResponse } from "../shared/protocol"
 import { runClaude, type HostConfig } from "./claude"
 import { createMessageReader, encodeMessage } from "./framing"
 
-const HostConfigFileSchema = z.object({ claudePath: z.string().min(1) })
+const HostConfigFileSchema = z.object({ claudePath: z.string().check(z.minLength(1)) })
 
 const logDir = join(process.env.LOCALAPPDATA ?? tmpdir(), "seagull-translator")
 const browserGone = new AbortController()

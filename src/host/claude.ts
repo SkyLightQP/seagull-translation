@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process"
 import { mkdirSync } from "node:fs"
-import { z } from "zod"
+import * as z from "zod/mini"
 import { ClaudeOutputSchema, claudeOutputJsonSchema, markerTokens, type HostItemResult, type HostRequest, type HostResponse } from "../shared/protocol"
 
 export type HostConfig = {

@@ -1,12 +1,10 @@
-import { z } from "zod"
+import * as z from "zod/mini"
 
 export const HOST_NAME = "me.daegyeo.seagull_translator"
 
 export const LangCodeSchema = z
   .string()
-  .trim()
-  .toLowerCase()
-  .regex(/^[a-z]{2,3}(-[a-z0-9]{2,4})?$/)
+  .check(z.trim(), z.toLowerCase(), z.regex(/^[a-z]{2,3}(-[a-z0-9]{2,4})?$/))
   .brand<"LangCode">()
 export type LangCode = z.infer<typeof LangCodeSchema>
 
@@ -44,8 +42,8 @@ export const HostRequestSchema = z.object({
   type: z.literal("translate"),
   targetLang: LangCodeSchema,
   sourceLang: SourceLangSettingSchema,
-  pageLangHint: z.string().nullable(),
-  items: z.array(z.object({ id: z.number().int().nonnegative(), text: z.string(), markerOrderRetry: z.boolean().optional() })),
+  pageLangHint: z.nullable(z.string()),
+  items: z.array(z.object({ id: z.int().check(z.nonnegative()), text: z.string(), markerOrderRetry: z.optional(z.boolean()) })),
 })
 export type HostRequest = z.infer<typeof HostRequestSchema>
 
@@ -56,7 +54,7 @@ export function markerTokens(text: string): string[] {
 }
 
 export const HostItemResultSchema = z.object({
-  id: z.number().int(),
+  id: z.int(),
   sourceLang: LangCodeSchema,
   translation: z.string(),
   terms: z.array(TermSchema),
@@ -88,8 +86,8 @@ export function parseHostResponse(raw: unknown): HostResponse {
 const DEFAULT_TARGET_LANG = asLangCode("ko")
 
 export const SettingsSchema = z.object({
-  targetLang: LangCodeSchema.catch(DEFAULT_TARGET_LANG),
-  sourceLang: SourceLangSettingSchema.catch("auto"),
+  targetLang: z.catch(LangCodeSchema, DEFAULT_TARGET_LANG),
+  sourceLang: z.catch(SourceLangSettingSchema, "auto"),
 })
 export type Settings = z.infer<typeof SettingsSchema>
 
@@ -103,23 +101,23 @@ export function parseSettings(raw: unknown): Settings {
 export const ViewSchema = z.enum(["translated", "original"])
 export type View = z.infer<typeof ViewSchema>
 
-export const VocabEntrySchema = TermSchema.extend({
-  count: z.number().int(),
-  firstBlockId: z.number().int(),
+export const VocabEntrySchema = z.extend(TermSchema, {
+  count: z.int(),
+  firstBlockId: z.int(),
 })
 export type VocabEntry = z.infer<typeof VocabEntrySchema>
 
 export const PageStatusSchema = z.object({
   active: z.boolean(),
-  total: z.number().int(),
-  translated: z.number().int(),
-  skipped: z.number().int(),
-  failed: z.number().int(),
-  inFlight: z.number().int(),
-  detectedSourceLang: LangCodeSchema.nullable(),
+  total: z.int(),
+  translated: z.int(),
+  skipped: z.int(),
+  failed: z.int(),
+  inFlight: z.int(),
+  detectedSourceLang: z.nullable(LangCodeSchema),
   targetLang: LangCodeSchema,
   view: ViewSchema,
-  fatalError: TranslateErrorSchema.nullable(),
+  fatalError: z.nullable(TranslateErrorSchema),
   vocab: z.array(VocabEntrySchema),
 })
 export type PageStatus = z.infer<typeof PageStatusSchema>

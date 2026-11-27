@@ -24,6 +24,7 @@ await build({
   format: "iife",
   target: "chrome120",
   charset: "utf8",
+  minify: true,
   logLevel: "warning",
 })
 
