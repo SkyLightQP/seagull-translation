@@ -9,6 +9,10 @@
   --accent-text: #ffffff;
   --danger: #cf222e;
   --danger-surface: #ffebe9;
+  --track: #eaeef2;
+  --thumb: #ffffff;
+  --thumb-shadow: 0 1px 2px rgba(31, 35, 40, 0.12), 0 1px 1px rgba(31, 35, 40, 0.08);
+  --hover-tint: rgba(31, 35, 40, 0.06);
   font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
 }
 
@@ -23,6 +27,10 @@
     --accent-text: #0d1117;
     --danger: #f85149;
     --danger-surface: #2d1214;
+    --track: #21262d;
+    --thumb: #3d444d;
+    --thumb-shadow: 0 1px 2px rgba(1, 4, 9, 0.6);
+    --hover-tint: rgba(230, 237, 243, 0.08);
   }
 }
 
@@ -72,16 +80,32 @@ select {
 }
 
 .icon-button {
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
   border-radius: 8px;
-  background: var(--surface);
+  background: transparent;
+  color: var(--muted);
   cursor: pointer;
 }
 
+.icon-button:hover {
+  background: var(--track);
+  color: var(--text);
+}
+
 .icon-button[aria-expanded="true"] {
-  border-color: var(--accent);
+  background: var(--track);
+  color: var(--accent);
+}
+
+.icon-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .settings {
@@ -182,38 +206,78 @@ progress {
 }
 
 .view-switch {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  height: 40px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--track);
+}
+
+.view-thumb {
+  position: absolute;
+  z-index: -1;
+  top: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  height: calc(100% - 6px);
+  border-radius: 7px;
+  background: var(--thumb);
+  box-shadow: var(--thumb-shadow);
+  opacity: 0;
+  transition: transform 150ms ease, opacity 150ms ease;
+}
+
+.view-switch:has([aria-pressed="true"]) .view-thumb {
+  opacity: 1;
+}
+
+.view-switch:has(#show-translated[aria-pressed="true"]) .view-thumb {
+  transform: translateX(100%);
+}
+
+.view-switch:has(.view-button:disabled) {
+  opacity: 0.5;
 }
 
 .view-button {
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--accent);
-  font-weight: 600;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
   cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.view-button:not([aria-pressed="true"]):not(:disabled):hover {
+  background: var(--hover-tint);
+  color: var(--text);
 }
 
 .view-button[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--accent-text);
+  color: var(--text);
+  font-weight: 600;
   cursor: default;
 }
 
 .view-button:disabled {
-  border-color: var(--border);
-  background: var(--surface);
-  color: var(--muted);
   cursor: not-allowed;
 }
 
 .view-button:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-thumb,
+  .view-button {
+    transition: none;
+  }
 }
 
 .vocab-panel {

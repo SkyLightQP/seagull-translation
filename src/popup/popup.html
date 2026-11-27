@@ -10,12 +10,15 @@
     <header class="masthead">
       <div class="masthead-row">
         <h1>Seagull Translator</h1>
-        <button id="settings-toggle" class="icon-button" type="button" aria-label="설정" aria-expanded="false" aria-controls="settings">⚙</button>
+        <button id="settings-toggle" class="icon-button" type="button" aria-label="설정" aria-expanded="false" aria-controls="settings">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true" focusable="false"><path d="M10.2 4.21L10.47 1.11L13.53 1.11L13.8 4.21A8 8 0 0 1 16.24 5.22L18.62 3.22L20.78 5.38L18.78 7.76A8 8 0 0 1 19.79 10.2L22.89 10.47L22.89 13.53L19.79 13.8A8 8 0 0 1 18.78 16.24L20.78 18.62L18.62 20.78L16.24 18.78A8 8 0 0 1 13.8 19.79L13.53 22.89L10.47 22.89L10.2 19.79A8 8 0 0 1 7.76 18.78L5.38 20.78L3.22 18.62L5.22 16.24A8 8 0 0 1 4.21 13.8L1.11 13.53L1.11 10.47L4.21 10.2A8 8 0 0 1 5.22 7.76L3.22 5.38L5.38 3.22L7.76 5.22A8 8 0 0 1 10.2 4.21ZM8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0Z" /></svg>
+        </button>
       </div>
       <p id="lang-pair" class="lang-pair"></p>
     </header>
 
-    <section class="view-switch" aria-label="보기 전환">
+    <section class="view-switch" role="group" aria-label="보기 전환">
+      <span class="view-thumb" aria-hidden="true"></span>
       <button id="show-original" class="view-button" type="button" aria-pressed="false" disabled>원문 보기</button>
       <button id="show-translated" class="view-button" type="button" aria-pressed="false" disabled>번역 보기</button>
     </section>
