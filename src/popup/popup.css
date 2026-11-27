@@ -126,6 +126,10 @@ select {
   display: none;
 }
 
+.notice-retry {
+  margin-top: 8px;
+}
+
 .primary-button {
   width: 100%;
   padding: 10px 12px;

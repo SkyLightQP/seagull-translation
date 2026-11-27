@@ -77,6 +77,19 @@ describe("createContentController", () => {
     expect(replies).toEqual([expect.objectContaining({ active: true, total: 1 }), expect.objectContaining({ active: true, total: 1 })])
   })
 
+  it.each(["start", "retry-failed"] as const)("치명적 오류로 멈춘 뒤 %s를 받으면 새로고침 없이 세션을 처음부터 다시 시작한다", async (type) => {
+    page(`<p>Hello world</p>`)
+    let hostInstalled = false
+    const translate = fakeSend()
+    const send = vi.fn(async (request: HostRequest): Promise<HostResponse> => (hostInstalled ? translate(request) : { ok: false, error: { kind: "host-missing" } }))
+    const controller = controllerWith(send)
+    await controller.handlePopupCommand({ type: "start" })
+    await vi.waitFor(async () => expect((await controller.handlePopupCommand({ type: "get-status" })).fatalError).toEqual({ kind: "host-missing" }))
+    hostInstalled = true
+    expect(await controller.handlePopupCommand({ type })).toMatchObject({ active: true, fatalError: null })
+    await vi.waitFor(async () => expect(await controller.handlePopupCommand({ type: "get-status" })).toMatchObject({ translated: 1, fatalError: null }))
+  })
+
   it("확장을 다시 로드해 컨텍스트가 무효화되면 번역한 글은 두고 세션을 멈추며 새 블록이 생겨도 더 보내지 않는다", async () => {
     page(`<p>Hello world</p>`)
     let extensionAlive = true

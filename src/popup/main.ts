@@ -15,11 +15,11 @@ type PopupView = { kind: "loading" } | { kind: "unsupported" } | { kind: "status
 type Notice = { title: string; detail: string }
 
 const FATAL_GUIDANCE: Partial<Record<TranslateError["kind"], Notice>> = {
-  "host-missing": { title: "번역 호스트가 설치되지 않았어요", detail: "프로젝트 폴더에서 `pnpm install-host`로 호스트를 설치하세요." },
-  "cli-missing": { title: "Claude Code CLI를 찾을 수 없어요", detail: "Claude Code CLI를 설치하세요." },
-  "cli-auth": { title: "Claude Code 로그인이 필요해요", detail: "터미널에서 `claude`를 실행해 로그인하세요." },
+  "host-missing": { title: "번역 호스트가 설치되지 않았어요", detail: "프로젝트 폴더에서 `pnpm install-host`를 실행한 뒤 재시도를 누르세요." },
+  "cli-missing": { title: "Claude Code CLI를 찾을 수 없어요", detail: "Claude Code CLI를 설치한 뒤 재시도를 누르세요." },
+  "cli-auth": { title: "Claude Code 로그인이 필요해요", detail: "터미널에서 `claude`로 로그인한 뒤 재시도를 누르세요." },
 }
-const STOPPED_NOTICE: Notice = { title: "번역을 계속할 수 없어요", detail: "페이지를 새로고침한 뒤 다시 시도하세요." }
+const STOPPED_NOTICE: Notice = { title: "번역을 계속할 수 없어요", detail: "문제를 해결한 뒤 재시도를 누르세요." }
 const UNSUPPORTED_NOTICE: Notice = { title: "이 페이지는 번역할 수 없어요", detail: "새로고침 후 다시 시도하세요." }
 const TAB_RETRY_DELAYS_MS = [0, 400]
 
@@ -32,6 +32,7 @@ const ui = {
   notice: element("notice", HTMLElement),
   noticeTitle: element("notice-title", HTMLParagraphElement),
   noticeDetail: element("notice-detail", HTMLParagraphElement),
+  noticeRetry: element("notice-retry", HTMLButtonElement),
   startPanel: element("start-panel", HTMLElement),
   startButton: element("start-button", HTMLButtonElement),
   progressPanel: element("progress-panel", HTMLElement),
@@ -94,6 +95,7 @@ function wireControls(): void {
   ui.sourceLang.addEventListener("change", saveSettings)
   ui.startButton.addEventListener("click", () => void sendToActiveTab({ type: "start" }))
   ui.retryButton.addEventListener("click", () => void sendToActiveTab({ type: "retry-failed" }))
+  ui.noticeRetry.addEventListener("click", () => void sendToActiveTab({ type: "retry-failed" }))
   ui.originalToggle.addEventListener("change", () => void sendToActiveTab({ type: "set-view", view: ui.originalToggle.checked ? "original" : "translated" }))
   ui.vocabSearch.addEventListener("input", () => render(currentView))
   ui.vocabList.addEventListener("click", (event) => {
@@ -123,6 +125,7 @@ function render(view: PopupView): void {
   ui.notice.hidden = notice === null
   ui.noticeTitle.textContent = notice?.title ?? ""
   ui.noticeDetail.textContent = notice?.detail ?? ""
+  ui.noticeRetry.hidden = !status?.fatalError
   ui.langPair.textContent = languagePairText(status)
   ui.startPanel.hidden = status?.active !== false
   ui.progressPanel.hidden = !status?.active

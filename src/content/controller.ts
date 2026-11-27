@@ -61,8 +61,11 @@ export function createContentController(deps: ContentControllerDeps): ContentCon
   function sessionFor(command: PopupCommand): Session | null | Promise<Session | null> {
     if (state.kind === "orphaned") return null
     if (state.kind === "starting") return state.ready
-    if (state.kind === "running") return state.session
-    return command.type === "start" ? start() : null
+    if (state.kind === "idle") return command.type === "start" ? start() : null
+    const wantsRestart = command.type === "start" || command.type === "retry-failed"
+    if (!wantsRestart || state.session.status().fatalError === null) return state.session
+    state.session.stop()
+    return start()
   }
 
   function start(): Promise<Session | null> {
