@@ -210,9 +210,9 @@ progress {
   isolation: isolate;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  height: 40px;
+  height: 48px;
   padding: 3px;
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--track);
 }
 
@@ -223,7 +223,7 @@ progress {
   left: 3px;
   width: calc(50% - 3px);
   height: calc(100% - 6px);
-  border-radius: 7px;
+  border-radius: 6px;
   background: var(--thumb);
   box-shadow: var(--thumb-shadow);
   opacity: 0;
@@ -245,7 +245,7 @@ progress {
 .view-button {
   padding: 0 12px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
   color: var(--muted);
   font-weight: 500;
