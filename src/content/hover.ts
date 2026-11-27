@@ -3,14 +3,15 @@ import type { Term } from "../shared/protocol"
 export type TermRange = { range: Range; term: Term }
 
 export type HoverLayer = {
-  trackBlock(element: Element, original: string, termRanges: TermRange[]): void
+  trackBlock(element: Element, original: string, textNodes: Text[], termRanges: TermRange[]): void
   untrackBlock(element: Element): void
   setEnabled(enabled: boolean): void
   destroy(): void
 }
 
-type TrackedBlock = { original: string; termRanges: TermRange[] }
-type Pointer = { x: number; y: number; target: EventTarget | null }
+type TrackedBlock = { original: string; textNodes: Text[]; termRanges: TermRange[] }
+type Point = { x: number; y: number }
+type Pointer = Point & { target: EventTarget | null }
 type TooltipContent = { heading: string; body: string; detail: string }
 
 const HIGHLIGHT_NAME = "seagull-term"
@@ -78,7 +79,7 @@ export function createHoverLayer(document: Document): HoverLayer {
     const pointer = latestPointer
     latestPointer = null
     const block = enabled && pointer ? trackedBlockAt(pointer.target) : undefined
-    if (!pointer || !block) return tooltip.hide()
+    if (!pointer || !block || !isOverText(block.textNodes, pointer)) return tooltip.hide()
     const termRange = block.termRanges.find(({ range }) => rangeContainsPoint(range, pointer))
     if (termRange) tooltip.show({ heading: termRange.term.term, body: termRange.term.translation, detail: termRange.term.meaning }, pointer)
     else tooltip.show({ heading: "", body: block.original, detail: "" }, pointer)
@@ -92,9 +93,9 @@ export function createHoverLayer(document: Document): HoverLayer {
     return undefined
   }
 
-  function trackBlock(element: Element, original: string, termRanges: TermRange[]): void {
+  function trackBlock(element: Element, original: string, textNodes: Text[], termRanges: TermRange[]): void {
     untrackBlock(element)
-    tracked.set(element, { original, termRanges })
+    tracked.set(element, { original, textNodes, termRanges })
     for (const { range } of termRanges) highlight?.add(range)
   }
 
@@ -134,8 +135,18 @@ function locate(textNodes: Text[], offset: number, edge: "start" | "end"): [Text
   throw new RangeError(`Offset ${offset} is outside the text nodes`)
 }
 
-function rangeContainsPoint(range: Range, pointer: Pointer): boolean {
-  return [...range.getClientRects()].some((rect) => pointer.x >= rect.left && pointer.x <= rect.right && pointer.y >= rect.top && pointer.y <= rect.bottom)
+export function isOverText(textNodes: Text[], point: Point): boolean {
+  const first = textNodes[0]
+  const last = textNodes.at(-1)
+  if (!first || !last) return false
+  const range = first.ownerDocument.createRange()
+  range.setStart(first, 0)
+  range.setEnd(last, last.data.length)
+  return rangeContainsPoint(range, point)
+}
+
+function rangeContainsPoint(range: Range, point: Point): boolean {
+  return [...range.getClientRects()].some((rect) => point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom)
 }
 
 function createTooltip(document: Document) {

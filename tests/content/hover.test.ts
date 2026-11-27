@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest"
-import { findTermRanges } from "../../src/content/hover"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { findTermRanges, isOverText } from "../../src/content/hover"
 
 function text(data: string): Text {
   const node = document.createTextNode(data)
@@ -34,5 +34,31 @@ describe("findTermRanges", () => {
   it("번역어가 번역문에 없으면 빈 배열", () => {
     document.body.innerHTML = ""
     expect(findTermRanges([text("요청 수 상한")], "속도 제한")).toEqual([])
+  })
+})
+
+describe("isOverText", () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  function shortLineInWideBlock(): Text {
+    document.body.innerHTML = `<p>짧은 줄</p>`
+    const node = document.querySelector("p")?.firstChild
+    if (!(node instanceof Text)) throw new Error("no text node")
+    const textRect = { left: 40, top: 40, right: 120, bottom: 60 }
+    vi.spyOn(Range.prototype, "getClientRects").mockImplementation(function (this: Range) {
+      return (this.startContainer === node ? [textRect] : []) as unknown as DOMRectList
+    })
+    return node
+  }
+
+  it("포인터가 텍스트의 줄 사각형 안에 있으면 맞는다", () => {
+    const node = shortLineInWideBlock()
+    expect(isOverText([node], { x: 80, y: 50 })).toBe(true)
+  })
+
+  it("블록 상자 안이라도 텍스트 줄 오른쪽 빈 곳이나 여백이면 맞지 않는다", () => {
+    const node = shortLineInWideBlock()
+    expect(isOverText([node], { x: 400, y: 50 })).toBe(false)
+    expect(isOverText([node], { x: 80, y: 20 })).toBe(false)
   })
 })

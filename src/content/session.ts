@@ -114,7 +114,7 @@ export function startSession(options: SessionOptions): Session {
     const applied = applyTranslation(record.block, translation.markedTranslation)
     if (!applied.ok) return false
     const termRanges = translation.terms.flatMap((term) => findTermRanges(applied.translatedText, term.translation).map((range) => ({ range, term })))
-    hover.trackBlock(record.element, record.block.original, termRanges)
+    hover.trackBlock(record.element, record.block.original, applied.translatedText, termRanges)
     return true
   }
 
