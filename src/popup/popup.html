@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Seagull Translator</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="masthead-row">
+        <h1>Seagull Translator</h1>
+        <button id="settings-toggle" class="icon-button" type="button" aria-label="설정" aria-expanded="false" aria-controls="settings">⚙</button>
+      </div>
+      <p id="lang-pair" class="lang-pair"></p>
+    </header>
+
+    <section id="settings" class="settings" hidden>
+      <label class="field">
+        <span>목표 언어</span>
+        <select id="target-lang"></select>
+      </label>
+      <label class="field">
+        <span>원문 언어</span>
+        <select id="source-lang"></select>
+      </label>
+    </section>
+
+    <section id="notice" class="notice" role="alert" hidden>
+      <p id="notice-title" class="notice-title"></p>
+      <p id="notice-detail" class="notice-detail"></p>
+    </section>
+
+    <section id="start-panel" class="start-panel" hidden>
+      <button id="start-button" class="primary-button" type="button">이 페이지 번역</button>
+    </section>
+
+    <section id="progress-panel" class="progress-panel" hidden>
+      <div class="progress-row">
+        <span id="progress-label" class="progress-label"></span>
+        <span id="progress-count" class="progress-count"></span>
+      </div>
+      <progress id="progress-bar" max="1" value="0"></progress>
+      <div id="failed-row" class="failed-row" hidden>
+        <span id="failed-count"></span>
+        <button id="retry-button" class="text-button" type="button">재시도</button>
+      </div>
+      <label class="switch">
+        <input id="original-toggle" type="checkbox" role="switch" />
+        <span>원문 보기</span>
+      </label>
+    </section>
+
+    <section id="vocab-panel" class="vocab-panel" hidden>
+      <input id="vocab-search" class="vocab-search" type="search" placeholder="단어 검색" aria-label="단어 검색" />
+      <ul id="vocab-list" class="vocab-list"></ul>
+      <p id="vocab-empty" class="vocab-empty" hidden></p>
+    </section>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
