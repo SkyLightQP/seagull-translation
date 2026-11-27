@@ -33,6 +33,8 @@ export type SessionOptions = {
 const STATUS_INTERVAL_MS = 200
 const REWRITE_WINDOW_MS = 1000
 const MAX_REWRITES_IN_WINDOW = 3
+const VISIBILITY_ATTRIBUTES = ["open", "hidden", "style", "class", "aria-hidden", "aria-expanded"]
+const RESCAN_DELAY_MS = 200
 
 export function startSession(options: SessionOptions): Session {
   const { document, settings } = options
@@ -43,6 +45,8 @@ export function startSession(options: SessionOptions): Session {
   let fatalError: TranslateError | null = null
   let nextBlockId = 0
   let statusTimer: ReturnType<typeof setTimeout> | null = null
+  const rescanRoots = new Set<Element>()
+  let rescanTimer: ReturnType<typeof setTimeout> | null = null
 
   const translator = createPageTranslator({
     send: options.send,
@@ -60,7 +64,7 @@ export function startSession(options: SessionOptions): Session {
 
   const root = document.body ?? document.documentElement
   for (const element of collectBlockElements(root)) register(element)
-  pageChanges.observe(root, { childList: true, characterData: true, subtree: true })
+  pageChanges.observe(root, { childList: true, characterData: true, subtree: true, attributeFilter: VISIBILITY_ATTRIBUTES })
   scheduleStatus()
 
   function register(element: Element): void {
@@ -142,9 +146,12 @@ export function startSession(options: SessionOptions): Session {
   }
 
   function followPageChanges(mutations: MutationRecord[]): void {
-    if (mutations.some((mutation) => mutation.removedNodes.length > 0)) forgetDetachedBlocks()
+    scheduleRescan(mutations.filter((mutation) => mutation.type === "attributes").map((mutation) => mutation.target))
+    const contentChanges = mutations.filter((mutation) => mutation.type !== "attributes")
+    if (contentChanges.length === 0) return
+    if (contentChanges.some((mutation) => mutation.removedNodes.length > 0)) forgetDetachedBlocks()
     const changedRecords = new Set<BlockRecord>()
-    for (const mutation of mutations) {
+    for (const mutation of contentChanges) {
       const record = recordContaining(mutation.target)
       if (record) changedRecords.add(record)
       if (mutation.type === "childList" && mutation.target instanceof Element) {
@@ -153,6 +160,21 @@ export function startSession(options: SessionOptions): Session {
     }
     for (const record of changedRecords) restoreRewrittenBlock(record)
     scheduleStatus()
+  }
+
+  function scheduleRescan(targets: Node[]): void {
+    for (const target of targets) if (target instanceof Element) rescanRoots.add(target)
+    if (rescanRoots.size === 0 || rescanTimer !== null) return
+    rescanTimer = setTimeout(rescanRevealedContent, RESCAN_DELAY_MS)
+  }
+
+  function rescanRevealedContent(): void {
+    rescanTimer = null
+    const roots = [...rescanRoots].filter((element) => element.isConnected)
+    rescanRoots.clear()
+    const knownBlocks = records.size
+    for (const revealed of roots) for (const element of collectBlockElements(revealed)) register(element)
+    if (records.size > knownBlocks) scheduleStatus()
   }
 
   function forgetDetachedBlocks(): void {
@@ -258,6 +280,7 @@ export function startSession(options: SessionOptions): Session {
     pageChanges.disconnect()
     nearViewport?.disconnect()
     if (statusTimer !== null) clearTimeout(statusTimer)
+    if (rescanTimer !== null) clearTimeout(rescanTimer)
     hover.destroy()
   }
 

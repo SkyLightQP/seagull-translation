@@ -169,6 +169,20 @@ describe("startSession", () => {
     expect(session.status()).toMatchObject({ total: 2, translated: 2 })
   })
 
+  it("hidden이 풀려 드러난 내용도 번역한다", async () => {
+    const { session } = start(`<p>Hello world</p><div hidden><p>Use the API.</p></div>`)
+    await vi.waitFor(() => expect(session.status()).toMatchObject({ total: 1, translated: 1 }))
+    document.querySelector("div")?.removeAttribute("hidden")
+    await vi.waitFor(() => expect(session.status()).toMatchObject({ total: 2, translated: 2 }))
+  })
+
+  it("class가 바뀌어 드러난 내용도 번역한다", async () => {
+    const { session } = start(`<style>.collapsed { display: none; }</style><p>Hello world</p><div class="collapsed"><p>Use the API.</p></div>`)
+    await vi.waitFor(() => expect(session.status()).toMatchObject({ total: 1, translated: 1 }))
+    document.querySelector("div")?.classList.remove("collapsed")
+    await vi.waitFor(() => expect(session.status()).toMatchObject({ total: 2, translated: 2 }))
+  })
+
   it("원문 보기로 바꾸면 모든 블록이 원문이 되고 send를 부르지 않는다", async () => {
     const { session, send } = start(`<p>Hello world</p><p>Read the <a href="/docs">docs</a>.</p>`)
     await vi.waitFor(() => expect(session.status()).toMatchObject({ translated: 2 }))
