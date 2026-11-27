@@ -4,7 +4,7 @@ export type Priority = "visible" | "background"
 
 export type TranslationOutcome = { kind: "translated"; result: HostItemResult } | { kind: "failed"; error: TranslateError }
 
-export type TranslatorLimits = { maxConcurrent: number; maxItems: number; maxChars: number }
+export type TranslatorLimits = { maxConcurrent: number; maxItems: Record<Priority, number>; maxChars: number }
 
 export type PageTranslator = {
   request(text: string, priority: Priority): void
@@ -25,7 +25,7 @@ export type PageTranslatorOptions = {
   limits?: TranslatorLimits
 }
 
-const DEFAULT_LIMITS: TranslatorLimits = { maxConcurrent: 3, maxItems: 20, maxChars: 4000 }
+const DEFAULT_LIMITS: TranslatorLimits = { maxConcurrent: 3, maxItems: { visible: 8, background: 20 }, maxChars: 4000 }
 const MAX_ATTEMPTS = 2
 
 export function createPageTranslator(options: PageTranslatorOptions): PageTranslator {
@@ -69,21 +69,17 @@ export function createPageTranslator(options: PageTranslatorOptions): PageTransl
   }
 
   function takeBatch(): { text: string; priority: Priority }[] {
-    const batch: { text: string; priority: Priority }[] = []
+    const priority: Priority = queues.visible.size > 0 ? "visible" : "background"
+    const texts: string[] = []
     let chars = 0
-    for (const entry of queuedInPriorityOrder()) {
-      const fits = batch.length < limits.maxItems && (batch.length === 0 || chars + entry.text.length <= limits.maxChars)
+    for (const text of queues[priority]) {
+      const fits = texts.length < limits.maxItems[priority] && (texts.length === 0 || chars + text.length <= limits.maxChars)
       if (!fits) break
-      batch.push(entry)
-      chars += entry.text.length
+      texts.push(text)
+      chars += text.length
     }
-    for (const { text, priority } of batch) queues[priority].delete(text)
-    return batch
-  }
-
-  function* queuedInPriorityOrder(): Generator<{ text: string; priority: Priority }> {
-    for (const text of queues.visible) yield { text, priority: "visible" }
-    for (const text of queues.background) yield { text, priority: "background" }
+    for (const text of texts) queues[priority].delete(text)
+    return texts.map((text) => ({ text, priority }))
   }
 
   async function sendBatch(batch: { text: string; priority: Priority }[]): Promise<void> {

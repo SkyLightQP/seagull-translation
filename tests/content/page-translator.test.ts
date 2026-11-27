@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { createPageTranslator, type TranslationOutcome } from "../../src/content/page-translator"
+import { createPageTranslator, type TranslationOutcome, type TranslatorLimits } from "../../src/content/page-translator"
 import { asLangCode, type HostRequest, type HostResponse, type TranslateError } from "../../src/shared/protocol"
 
 type Responder = (request: HostRequest) => HostResponse | Promise<HostResponse>
@@ -15,7 +15,7 @@ function failure(error: TranslateError): HostResponse {
   return { ok: false, error }
 }
 
-function setup(respond: Responder, limits?: { maxConcurrent: number; maxItems: number; maxChars: number }) {
+function setup(respond: Responder, limits?: TranslatorLimits) {
   const requests: HostRequest[] = []
   const outcomes = new Map<string, TranslationOutcome>()
   const settledCount = vi.fn()
@@ -83,7 +83,7 @@ describe("createPageTranslator", () => {
 
   it("보이는 블록을 배경 블록보다 먼저 보낸다", async () => {
     const held = heldResponses()
-    const { translator, requests } = setup(held.respond, { maxConcurrent: 1, maxItems: 2, maxChars: 4000 })
+    const { translator, requests } = setup(held.respond, { maxConcurrent: 1, maxItems: { visible: 2, background: 2 }, maxChars: 4000 })
     translator.request("bg-1", "background")
     translator.request("bg-2", "background")
     translator.request("bg-3", "background")
@@ -96,7 +96,7 @@ describe("createPageTranslator", () => {
 
   it("배경 대기열에 있던 텍스트가 보이게 되면 우선 대기열로 올린다", async () => {
     const held = heldResponses()
-    const { translator, requests } = setup(held.respond, { maxConcurrent: 1, maxItems: 1, maxChars: 4000 })
+    const { translator, requests } = setup(held.respond, { maxConcurrent: 1, maxItems: { visible: 1, background: 1 }, maxChars: 4000 })
     translator.request("bg-1", "background")
     translator.request("bg-2", "background")
     translator.request("bg-3", "background")
@@ -105,6 +105,15 @@ describe("createPageTranslator", () => {
     held.pending[0]?.release()
     await vi.waitFor(() => expect(requests).toHaveLength(2))
     expect(requests[1]?.items.map((item) => item.text)).toEqual(["bg-3"])
+  })
+
+  it("보이는 대기열에서 꺼낸 묶음은 8개까지만 담고 배경 블록을 섞지 않는다", async () => {
+    const { translator, requests } = setup(translatedResponse)
+    for (let index = 0; index < 10; index++) translator.request(`visible-${index}`, "visible")
+    for (let index = 0; index < 5; index++) translator.request(`background-${index}`, "background")
+    await vi.waitFor(() => expect(requests).toHaveLength(3))
+    const batchKinds = requests.map((request) => request.items.map((item) => item.text.split("-")[0]))
+    expect(batchKinds).toEqual([Array(8).fill("visible"), Array(2).fill("visible"), Array(5).fill("background")])
   })
 
   it("묶음은 20개 또는 4,000자를 넘지 않는다", async () => {
@@ -130,7 +139,7 @@ describe("createPageTranslator", () => {
 
   it("동시에 3개 넘게 보내지 않는다", async () => {
     const held = heldResponses()
-    const { translator, requests, outcomes } = setup(held.respond, { maxConcurrent: 3, maxItems: 1, maxChars: 4000 })
+    const { translator, requests, outcomes } = setup(held.respond, { maxConcurrent: 3, maxItems: { visible: 1, background: 1 }, maxChars: 4000 })
     for (let index = 0; index < 5; index++) translator.request(`text-${index}`, "background")
     await vi.waitFor(() => expect(requests).toHaveLength(3))
     expect(translator.inFlightCount()).toBe(3)
@@ -145,7 +154,7 @@ describe("createPageTranslator", () => {
   it("한 묶음이 실패해도 다른 묶음의 성공은 유지된다", async () => {
     const { translator, outcomes, sentTexts } = setup(
       (request) => (request.items.some((item) => item.text === "broken") ? failure({ kind: "bad-output", detail: "x" }) : translatedResponse(request)),
-      { maxConcurrent: 3, maxItems: 1, maxChars: 4000 },
+      { maxConcurrent: 3, maxItems: { visible: 1, background: 1 }, maxChars: 4000 },
     )
     translator.request("broken", "background")
     translator.request("fine", "background")
@@ -173,7 +182,7 @@ describe("createPageTranslator", () => {
   })
 
   it("cli-auth면 onFatal을 부르고 더 보내지 않는다", async () => {
-    const { translator, send, onFatal } = setup(() => failure({ kind: "cli-auth" }), { maxConcurrent: 1, maxItems: 1, maxChars: 4000 })
+    const { translator, send, onFatal } = setup(() => failure({ kind: "cli-auth" }), { maxConcurrent: 1, maxItems: { visible: 1, background: 1 }, maxChars: 4000 })
     translator.request("first", "visible")
     translator.request("second", "background")
     await vi.waitFor(() => expect(onFatal).toHaveBeenCalledWith({ kind: "cli-auth" }))
@@ -186,7 +195,7 @@ describe("createPageTranslator", () => {
   it("retryFailed는 실패한 텍스트만 다시 보낸다", async () => {
     const { translator, outcomes, sentTexts, respondWith } = setup(
       (request) => (request.items.some((item) => item.text === "flaky") ? failure({ kind: "timeout" }) : translatedResponse(request)),
-      { maxConcurrent: 3, maxItems: 1, maxChars: 4000 },
+      { maxConcurrent: 3, maxItems: { visible: 1, background: 1 }, maxChars: 4000 },
     )
     translator.request("flaky", "background")
     translator.request("steady", "background")
@@ -233,7 +242,7 @@ describe("createPageTranslator", () => {
 
   it("stop 뒤에는 보내지 않고 진행 중이던 결과도 알리지 않는다", async () => {
     const held = heldResponses()
-    const { translator, requests, settledCount } = setup(held.respond, { maxConcurrent: 1, maxItems: 1, maxChars: 4000 })
+    const { translator, requests, settledCount } = setup(held.respond, { maxConcurrent: 1, maxItems: { visible: 1, background: 1 }, maxChars: 4000 })
     translator.request("one", "visible")
     translator.request("two", "visible")
     await vi.waitFor(() => expect(requests).toHaveLength(1))
