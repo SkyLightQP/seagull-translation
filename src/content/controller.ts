@@ -8,10 +8,10 @@ export type ContentControllerDeps = {
   broadcast: (status: PageStatus) => void
 }
 
-type ControllerState = { kind: "idle" } | { kind: "starting" } | { kind: "running"; session: Session } | { kind: "orphaned" }
+type ControllerState = { kind: "idle" } | { kind: "starting"; ready: Promise<Session | null> } | { kind: "running"; session: Session } | { kind: "orphaned" }
 
 export type ContentController = {
-  handlePopupCommand(command: PopupCommand): PageStatus
+  handlePopupCommand(command: PopupCommand): Promise<PageStatus>
   restartWith(settings: Settings): void
   stop(): void
 }
@@ -35,12 +35,10 @@ const CONTEXT_INVALIDATED = /Extension context invalidated/
 export function createContentController(deps: ContentControllerDeps): ContentController {
   let state: ControllerState = { kind: "idle" }
 
-  function handlePopupCommand(command: PopupCommand): PageStatus {
-    const session = state.kind === "running" ? state.session : null
+  async function handlePopupCommand(command: PopupCommand): Promise<PageStatus> {
+    const session = await sessionFor(command)
     switch (command.type) {
       case "start":
-        if (state.kind === "idle") void start()
-        break
       case "get-status":
         break
       case "set-view":
@@ -60,17 +58,27 @@ export function createContentController(deps: ContentControllerDeps): ContentCon
     return session?.status() ?? INACTIVE_STATUS
   }
 
-  async function start(): Promise<void> {
-    state = { kind: "starting" }
-    const settings = await deps.loadSettings().catch(() => DEFAULT_SETTINGS)
-    if (state.kind !== "starting") return
-    runWith(settings)
+  function sessionFor(command: PopupCommand): Session | null | Promise<Session | null> {
+    if (state.kind === "orphaned") return null
+    if (state.kind === "starting") return state.ready
+    if (state.kind === "running") return state.session
+    return command.type === "start" ? start() : null
   }
 
-  function runWith(settings: Settings): void {
+  function start(): Promise<Session | null> {
+    const ready: Promise<Session | null> = deps
+      .loadSettings()
+      .catch(() => DEFAULT_SETTINGS)
+      .then((settings) => (state.kind === "starting" && state.ready === ready ? runWith(settings) : null))
+    state = { kind: "starting", ready }
+    return ready
+  }
+
+  function runWith(settings: Settings): Session {
     const session = startSession({ document: deps.document, settings, send, onStatus: broadcast })
     state = { kind: "running", session }
     broadcast(session.status())
+    return session
   }
 
   async function send(request: HostRequest): Promise<HostResponse> {

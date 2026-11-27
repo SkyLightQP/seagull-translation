@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { createContentController } from "../../src/content/controller"
+import { createContentController, type ContentController } from "../../src/content/controller"
 import { startSession, type Session } from "../../src/content/session"
 import { asLangCode, DEFAULT_SETTINGS, type HostRequest, type HostResponse, type Term } from "../../src/shared/protocol"
 
@@ -29,6 +29,13 @@ function page(markup: string): Document {
 }
 
 const sessions: Session[] = []
+const controllers: ContentController[] = []
+
+function controllerWith(send: ReturnType<typeof fakeSend>) {
+  const controller = createContentController({ document, loadSettings: async () => DEFAULT_SETTINGS, send, broadcast: vi.fn() })
+  controllers.push(controller)
+  return controller
+}
 
 function start(markup: string, send = fakeSend()) {
   const onStatus = vi.fn()
@@ -39,28 +46,35 @@ function start(markup: string, send = fakeSend()) {
 
 afterEach(() => {
   for (const session of sessions.splice(0)) session.stop()
+  for (const controller of controllers.splice(0)) controller.stop()
   document.body.innerHTML = ""
 })
 
 describe("createContentController", () => {
-  it("start 전에 get-status를 받으면 비활성 상태를 돌려주고 send를 부르지 않는다", () => {
+  it("start 전에 get-status를 받으면 비활성 상태를 돌려주고 send를 부르지 않는다", async () => {
     page(`<p>Hello world</p>`)
     const send = fakeSend()
-    const controller = createContentController({ document, loadSettings: async () => DEFAULT_SETTINGS, send, broadcast: vi.fn() })
-    expect(controller.handlePopupCommand({ type: "get-status" })).toMatchObject({ active: false })
+    const controller = controllerWith(send)
+    expect(await controller.handlePopupCommand({ type: "get-status" })).toMatchObject({ active: false })
     expect(send).not.toHaveBeenCalled()
   })
 
   it("start를 받으면 설정을 읽어 번역을 시작하고 두 번째 start는 무시한다", async () => {
     page(`<p>Hello world</p>`)
     const send = fakeSend()
-    const controller = createContentController({ document, loadSettings: async () => DEFAULT_SETTINGS, send, broadcast: vi.fn() })
-    controller.handlePopupCommand({ type: "start" })
-    controller.handlePopupCommand({ type: "start" })
-    await vi.waitFor(() => expect(controller.handlePopupCommand({ type: "get-status" })).toMatchObject({ active: true, translated: 1 }))
+    const controller = controllerWith(send)
+    void controller.handlePopupCommand({ type: "start" })
+    void controller.handlePopupCommand({ type: "start" })
+    await vi.waitFor(async () => expect(await controller.handlePopupCommand({ type: "get-status" })).toMatchObject({ active: true, translated: 1 }))
     expect(send).toHaveBeenCalledTimes(1)
     expect(document.body.textContent).toBe("안녕 세상")
-    controller.stop()
+  })
+
+  it("설정을 읽는 동안 받은 start에도 비활성 상태가 아니라 시작된 세션의 상태로 답한다", async () => {
+    page(`<p>Hello world</p>`)
+    const controller = controllerWith(fakeSend())
+    const replies = await Promise.all([controller.handlePopupCommand({ type: "start" }), controller.handlePopupCommand({ type: "start" })])
+    expect(replies).toEqual([expect.objectContaining({ active: true, total: 1 }), expect.objectContaining({ active: true, total: 1 })])
   })
 
   it("확장을 다시 로드해 컨텍스트가 무효화되면 번역한 글은 두고 세션을 멈추며 새 블록이 생겨도 더 보내지 않는다", async () => {

@@ -15,8 +15,8 @@ const controller = createContentController({
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   const command = PopupCommandSchema.safeParse(message)
   if (!command.success) return false
-  sendResponse(controller.handlePopupCommand(command.data))
-  return false
+  void controller.handlePopupCommand(command.data).then(sendResponse)
+  return true
 })
 
 chrome.storage.onChanged.addListener((_changes, areaName) => {
