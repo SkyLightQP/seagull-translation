@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Seagull Translator",
+  "version": "0.1.0",
+  "description": "Translate the current tab in place with the local Claude Code CLI.",
+  "permissions": [
+    "nativeMessaging",
+    "storage"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Seagull Translator",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAo/iVzcOl++tdxS6XhO2HatITYAI+mcemm9jdoaXN16mOW385xLuXGEMNZZtYQke56l+tnzxqIyYuceoAmTVUHfBGPUDQ9LQUDhoWZS08pchNr8innbMZKF9ci6t1vgykVJNrqOx5Cyjigtd/tR6Hp66cIYdCKi+rZT1Sq4OOw3lGnN1ihB7rUqX/Ar+Qnb59y4XWDvh3U4cRmXpSAR11a9ZN0+y4eKGbAPTmvVfKB8TMU5qM01idkT3StRlF6Db7Ftg7rI/Z33G0PGkteHfI6fjyL+GiBEq6KJLa2+ST1pmLoKCcxqjWHkiTsyBpox/cL17yJ2UQWkVr91zICBHWIwIDAQAB"
+}
