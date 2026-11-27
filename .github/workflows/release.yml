@@ -59,12 +59,7 @@ jobs:
 
       - name: Create the release
         run: |
-          cat > release-notes.md <<EOF
-          Unzip \`${{ steps.version.outputs.zip }}\`, then load the folder with **Load unpacked** in \`chrome://extensions\`.
-
-          The extension needs the local Native Messaging host to translate. Clone this repository and run \`pnpm install\`, \`pnpm build\`, and \`pnpm install-host\` once. See the README for details.
-          EOF
           gh release create "${{ steps.version.outputs.tag }}" "${{ steps.version.outputs.zip }}" \
             --target "$GITHUB_SHA" \
             --title "Seagull Translator ${{ steps.version.outputs.tag }}" \
-            --notes-file release-notes.md
+            --notes ""
