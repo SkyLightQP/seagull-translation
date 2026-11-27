@@ -165,6 +165,26 @@ describe("startSession", () => {
     expect(document.querySelector("p")?.textContent).toBe("Read the docs.")
   })
 
+  it("표식이 어긋난 번역은 캐시하지 않아서 재시도하면 다시 보내 복구한다", async () => {
+    let keepsMarkers = false
+    const send = vi.fn(async (request: HostRequest): Promise<HostResponse> => ({
+      ok: true,
+      items: request.items.map((item) => ({
+        id: item.id,
+        sourceLang: asLangCode("en"),
+        translation: item.text.includes("<0>") ? (keepsMarkers ? "<0>문서</0>를 읽으세요." : "문서를 읽으세요.") : "안녕 세상",
+        terms: [],
+      })),
+    }))
+    const { session } = start(`<p>Read the <a href="/docs">docs</a>.</p><p>Hello world</p>`, send)
+    await vi.waitFor(() => expect(session.status()).toMatchObject({ translated: 1, failed: 1 }))
+    keepsMarkers = true
+    session.retryFailed()
+    await vi.waitFor(() => expect(session.status()).toMatchObject({ translated: 2, failed: 0 }))
+    const markedSends = send.mock.calls.flatMap(([request]) => request.items.filter((item) => item.text.includes("<0>")))
+    expect(markedSends).toHaveLength(3)
+  })
+
   it("치명적 오류는 상태에 남고 번역을 멈춘다", async () => {
     const send = vi.fn(async (): Promise<HostResponse> => ({ ok: false, error: { kind: "host-missing" } }))
     const { session } = start(`<p>Hello world</p>`, send)

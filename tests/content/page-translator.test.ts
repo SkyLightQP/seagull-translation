@@ -199,6 +199,27 @@ describe("createPageTranslator", () => {
     expect(sentTexts().filter((text) => text === "steady")).toHaveLength(1)
   })
 
+  it("reject한 결과는 캐시에서 빼고 한 번 더 보낸다", async () => {
+    const { translator, outcomes, sentTexts } = setup(translatedResponse)
+    translator.request("Hello", "visible")
+    await vi.waitFor(() => expect(outcomes.get("Hello")).toMatchObject({ kind: "translated" }))
+    translator.reject("Hello", { kind: "marker-mismatch" })
+    expect(translator.cached("Hello")).toBeUndefined()
+    await vi.waitFor(() => expect(sentTexts()).toEqual(["Hello", "Hello"]))
+  })
+
+  it("다시 보낸 결과도 reject되면 failed로 알리고 retryFailed가 또 보낸다", async () => {
+    const { translator, outcomes, sentTexts } = setup(translatedResponse)
+    translator.request("Hello", "visible")
+    await vi.waitFor(() => expect(translator.cached("Hello")).toBeDefined())
+    translator.reject("Hello", { kind: "marker-mismatch" })
+    await vi.waitFor(() => expect(translator.cached("Hello")).toBeDefined())
+    translator.reject("Hello", { kind: "marker-mismatch" })
+    expect(outcomes.get("Hello")).toEqual({ kind: "failed", error: { kind: "marker-mismatch" } })
+    translator.retryFailed()
+    await vi.waitFor(() => expect(sentTexts()).toHaveLength(3))
+  })
+
   it("stop 뒤에는 보내지 않고 진행 중이던 결과도 알리지 않는다", async () => {
     const held = heldResponses()
     const { translator, requests, settledCount } = setup(held.respond, { maxConcurrent: 1, maxItems: 1, maxChars: 4000 })

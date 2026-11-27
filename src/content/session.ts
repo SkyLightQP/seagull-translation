@@ -1,6 +1,6 @@
 import { isMostlyTargetScript } from "../shared/languages"
 import type { HostItemResult, HostRequest, HostResponse, LangCode, PageStatus, Settings, Term, TranslateError, View, VocabEntry } from "../shared/protocol"
-import { applyTranslation, collectBlockElements, isShowingExpected, serializeBlock, setBlockView, type SerializedBlock } from "./blocks"
+import { applyTranslation, collectBlockElements, isShowingExpected, keepsMarkers, serializeBlock, setBlockView, type SerializedBlock } from "./blocks"
 import { createHoverLayer, findTermRanges } from "./hover"
 import { createPageTranslator, type Priority, type TranslationOutcome } from "./page-translator"
 
@@ -87,6 +87,7 @@ export function startSession(options: SessionOptions): Session {
   function settleText(text: string, outcome: TranslationOutcome): void {
     const waiting = waitingByText.get(text)
     if (!waiting) return
+    if (outcome.kind === "translated" && !keepsMarkers(text, outcome.result.translation)) return translator.reject(text, { kind: "marker-mismatch" })
     waitingByText.delete(text)
     for (const record of waiting) applyOutcome(record, outcome)
     scheduleStatus()

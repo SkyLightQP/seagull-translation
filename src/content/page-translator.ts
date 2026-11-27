@@ -8,6 +8,7 @@ export type TranslatorLimits = { maxConcurrent: number; maxItems: number; maxCha
 
 export type PageTranslator = {
   request(text: string, priority: Priority): void
+  reject(text: string, error: TranslateError): void
   cached(text: string): HostItemResult | undefined
   retryFailed(): void
   inFlightCount(): number
@@ -29,7 +30,7 @@ const MAX_ATTEMPTS = 2
 
 export function createPageTranslator(options: PageTranslatorOptions): PageTranslator {
   const limits = options.limits ?? DEFAULT_LIMITS
-  const cache = new Map<string, HostItemResult>()
+  const cache = new Map<string, { result: HostItemResult; priority: Priority }>()
   const queues: Record<Priority, Set<string>> = { visible: new Set(), background: new Set() }
   const inFlight = new Map<string, Priority>()
   const failed = new Map<string, TranslateError>()
@@ -40,8 +41,8 @@ export function createPageTranslator(options: PageTranslatorOptions): PageTransl
 
   function request(text: string, priority: Priority): void {
     if (stopped) return
-    const cachedResult = cache.get(text)
-    if (cachedResult) return options.onSettled(text, { kind: "translated", result: cachedResult })
+    const cachedEntry = cache.get(text)
+    if (cachedEntry) return options.onSettled(text, { kind: "translated", result: cachedEntry.result })
     const failure = failed.get(text)
     if (failure) return options.onSettled(text, { kind: "failed", error: failure })
     if (inFlight.has(text) || queues.visible.has(text)) return
@@ -113,15 +114,21 @@ export function createPageTranslator(options: PageTranslatorOptions): PageTransl
     const batchError: TranslateError = response.ok ? { kind: "bad-output", detail: "Item missing from the response" } : response.error
     batch.forEach(({ text, priority }, id) => {
       const result = resultById.get(id)
-      if (result) settleSuccess(text, result)
+      if (result) settleSuccess(text, priority, result)
       else settleFailure(text, priority, batchError)
     })
   }
 
-  function settleSuccess(text: string, result: HostItemResult): void {
-    cache.set(text, result)
-    attempts.delete(text)
+  function settleSuccess(text: string, priority: Priority, result: HostItemResult): void {
+    cache.set(text, { result, priority })
     options.onSettled(text, { kind: "translated", result })
+  }
+
+  function reject(text: string, error: TranslateError): void {
+    const rejected = cache.get(text)
+    if (stopped || !rejected) return
+    cache.delete(text)
+    settleFailure(text, rejected.priority, error)
   }
 
   function settleFailure(text: string, priority: Priority, error: TranslateError): void {
@@ -155,7 +162,8 @@ export function createPageTranslator(options: PageTranslatorOptions): PageTransl
 
   return {
     request,
-    cached: (text) => cache.get(text),
+    reject,
+    cached: (text) => cache.get(text)?.result,
     retryFailed,
     inFlightCount: () => inFlight.size,
     stop,

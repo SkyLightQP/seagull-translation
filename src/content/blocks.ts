@@ -63,14 +63,20 @@ export function serializeBlock(element: Element): SerializedBlock | null {
 }
 
 export function applyTranslation(block: SerializedBlock, markedTranslation: string): ApplyResult {
-  const segments = segmentsMatchingMarkers(markedTranslation, block.markers)
-  if (!segments) return { ok: false, error: { kind: "marker-mismatch" } }
+  if (!keepsMarkers(block.marked, markedTranslation)) return { ok: false, error: { kind: "marker-mismatch" } }
+  const segments = markedTranslation.split(MARKER)
   block.slots.forEach((slot, index) => {
     if (segments[index] && slot.nodes.length === 0) addTextNode(block, slot)
   })
   block.rendering = block.slots.flatMap((slot, index) => renderSlot(block, slot, segments[index] ?? ""))
   setBlockView(block, "translated")
   return { ok: true, translatedText: block.rendering.map((rendering) => rendering.node) }
+}
+
+export function keepsMarkers(marked: string, markedTranslation: string): boolean {
+  const expected = marked.match(MARKERS) ?? []
+  const found = markedTranslation.match(MARKERS) ?? []
+  return found.length === expected.length && found.every((token, index) => token === expected[index])
 }
 
 export function setBlockView(block: SerializedBlock, view: View): void {
@@ -167,13 +173,6 @@ function layoutOf(pieces: Piece[]): { slots: TextSlot[]; markers: Marker[] } {
     slots.push({ nodes: [], insert: after })
   }
   return { slots, markers }
-}
-
-function segmentsMatchingMarkers(markedTranslation: string, markers: Marker[]): string[] | null {
-  const found = markedTranslation.match(MARKERS) ?? []
-  if (found.length !== markers.length) return null
-  if (found.some((token, index) => token !== markers[index]?.token)) return null
-  return markedTranslation.split(MARKER)
 }
 
 function addTextNode(block: SerializedBlock, slot: TextSlot): void {
