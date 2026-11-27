@@ -66,7 +66,7 @@ export type HostResponse = z.infer<typeof HostResponseSchema>
 export const ClaudeOutputSchema = z.object({ items: z.array(HostItemResultSchema) })
 
 export function claudeOutputJsonSchema(): object {
-  return z.toJSONSchema(ClaudeOutputSchema)
+  return z.toJSONSchema(ClaudeOutputSchema, { target: "draft-07" })
 }
 
 export function parseHostRequest(raw: unknown): HostRequest {

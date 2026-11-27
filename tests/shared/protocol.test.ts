@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { isFatalError, parseHostRequest, parseHostResponse } from "../../src/shared/protocol"
+import { claudeOutputJsonSchema, isFatalError, parseHostRequest, parseHostResponse } from "../../src/shared/protocol"
 
 describe("parseHostRequest", () => {
   it("올바른 요청을 파싱하고 언어 코드를 소문자로 정규화한다", () => {
@@ -20,6 +20,12 @@ describe("parseHostResponse", () => {
   it("성공 응답의 언어 코드를 소문자로 정규화한다", () => {
     const parsed = parseHostResponse({ ok: true, items: [{ id: 3, sourceLang: "EN", translation: "안녕", terms: [] }] })
     expect(parsed).toEqual({ ok: true, items: [{ id: 3, sourceLang: "en", translation: "안녕", terms: [] }] })
+  })
+})
+
+describe("claudeOutputJsonSchema", () => {
+  it("CLI 검증기가 읽을 수 있는 draft-07 스키마를 만든다", () => {
+    expect(claudeOutputJsonSchema()).toMatchObject({ $schema: "http://json-schema.org/draft-07/schema#", type: "object", required: ["items"] })
   })
 })
 
