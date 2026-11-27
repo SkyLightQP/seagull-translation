@@ -1,5 +1,5 @@
 import { build } from "esbuild"
-import { copyFileSync, mkdirSync, rmSync } from "node:fs"
+import { copyFileSync, cpSync, mkdirSync, rmSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
@@ -48,5 +48,7 @@ const staticCopies = [
 ]
 
 for (const [from, to] of staticCopies) copyFileSync(`${root}${from}`, to)
+
+cpSync(`${root}static/icons`, `${extensionDir}/icons`, { recursive: true })
 
 console.log("Built dist/extension and dist/host")
