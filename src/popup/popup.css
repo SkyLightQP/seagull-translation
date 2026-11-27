@@ -50,6 +50,14 @@ body {
   gap: 16px;
 }
 
+body > * {
+  flex-shrink: 0;
+}
+
+body > .vocab-panel {
+  flex-shrink: 1;
+}
+
 [hidden] {
   display: none !important;
 }
