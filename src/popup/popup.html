@@ -15,6 +15,11 @@
       <p id="lang-pair" class="lang-pair"></p>
     </header>
 
+    <section class="view-switch" aria-label="보기 전환">
+      <button id="show-original" class="view-button" type="button" aria-pressed="false" disabled>원문 보기</button>
+      <button id="show-translated" class="view-button" type="button" aria-pressed="false" disabled>번역 보기</button>
+    </section>
+
     <section id="settings" class="settings" hidden>
       <label class="field">
         <span>목표 언어</span>
@@ -46,10 +51,6 @@
         <span id="failed-count"></span>
         <button id="retry-button" class="text-button" type="button">재시도</button>
       </div>
-      <label class="switch">
-        <input id="original-toggle" type="checkbox" role="switch" />
-        <span>원문 보기</span>
-      </label>
     </section>
 
     <section id="vocab-panel" class="vocab-panel" hidden>

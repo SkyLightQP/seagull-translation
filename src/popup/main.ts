@@ -8,6 +8,7 @@ import {
   type PopupCommand,
   type Settings,
   type TranslateError,
+  type View,
   type VocabEntry,
 } from "../shared/protocol"
 
@@ -42,7 +43,8 @@ const ui = {
   failedRow: element("failed-row", HTMLDivElement),
   failedCount: element("failed-count", HTMLSpanElement),
   retryButton: element("retry-button", HTMLButtonElement),
-  originalToggle: element("original-toggle", HTMLInputElement),
+  showOriginal: element("show-original", HTMLButtonElement),
+  showTranslated: element("show-translated", HTMLButtonElement),
   vocabPanel: element("vocab-panel", HTMLElement),
   vocabSearch: element("vocab-search", HTMLInputElement),
   vocabList: element("vocab-list", HTMLUListElement),
@@ -96,7 +98,12 @@ function wireControls(): void {
   ui.startButton.addEventListener("click", () => void sendToActiveTab({ type: "start" }))
   ui.retryButton.addEventListener("click", () => void sendToActiveTab({ type: "retry-failed" }))
   ui.noticeRetry.addEventListener("click", () => void sendToActiveTab({ type: "retry-failed" }))
-  ui.originalToggle.addEventListener("change", () => void sendToActiveTab({ type: "set-view", view: ui.originalToggle.checked ? "original" : "translated" }))
+  for (const [button, view] of [[ui.showOriginal, "original"], [ui.showTranslated, "translated"]] as const) {
+    button.addEventListener("click", () => {
+      if (button.getAttribute("aria-pressed") === "true") return
+      void sendToActiveTab({ type: "set-view", view })
+    })
+  }
   ui.vocabSearch.addEventListener("input", () => render(currentView))
   ui.vocabList.addEventListener("click", (event) => {
     const item = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-term]") : null
@@ -130,6 +137,7 @@ function render(view: PopupView): void {
   ui.startPanel.hidden = status?.active !== false
   ui.progressPanel.hidden = !status?.active
   ui.vocabPanel.hidden = !status?.active
+  renderViewSwitch(status?.active ? status.view : null)
   if (!status?.active) return
   renderProgress(status)
   renderVocab(status.vocab)
@@ -144,7 +152,13 @@ function renderProgress(status: PageStatus): void {
   ui.progressBar.value = done
   ui.failedRow.hidden = status.failed === 0
   ui.failedCount.textContent = `실패 ${status.failed}`
-  ui.originalToggle.checked = status.view === "original"
+}
+
+function renderViewSwitch(view: View | null): void {
+  ui.showOriginal.disabled = view === null
+  ui.showTranslated.disabled = view === null
+  ui.showOriginal.setAttribute("aria-pressed", String(view === "original"))
+  ui.showTranslated.setAttribute("aria-pressed", String(view === "translated"))
 }
 
 function renderVocab(entries: VocabEntry[]): void {
