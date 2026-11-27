@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Translate the current tab in place with the local Claude Code CLI",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
