@@ -220,6 +220,17 @@ describe("createPageTranslator", () => {
     await vi.waitFor(() => expect(sentTexts()).toHaveLength(3))
   })
 
+  it("표식 순서 때문에 reject한 텍스트만 다시 보낼 때 markerOrderRetry를 붙인다", async () => {
+    const { translator, requests } = setup(translatedResponse)
+    translator.request("Hello", "visible")
+    translator.request("World", "visible")
+    await vi.waitFor(() => expect(translator.cached("World")).toBeDefined())
+    translator.reject("Hello", { kind: "marker-mismatch" })
+    await vi.waitFor(() => expect(requests).toHaveLength(2))
+    expect(requests[0]?.items.some((item) => item.markerOrderRetry)).toBe(false)
+    expect(requests[1]?.items).toEqual([{ id: 0, text: "Hello", markerOrderRetry: true }])
+  })
+
   it("stop 뒤에는 보내지 않고 진행 중이던 결과도 알리지 않는다", async () => {
     const held = heldResponses()
     const { translator, requests, settledCount } = setup(held.respond, { maxConcurrent: 1, maxItems: 1, maxChars: 4000 })

@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process"
 import { mkdirSync } from "node:fs"
 import { z } from "zod"
-import { ClaudeOutputSchema, claudeOutputJsonSchema, type HostItemResult, type HostRequest, type HostResponse } from "../shared/protocol"
+import { ClaudeOutputSchema, claudeOutputJsonSchema, markerTokens, type HostItemResult, type HostRequest, type HostResponse } from "../shared/protocol"
 
 export type HostConfig = {
   claudePath: string
@@ -14,6 +14,11 @@ type ClaudeRun = { stdout: string; stderr: string; exitCode: number | null }
 
 const MODEL = "claude-sonnet-5-5"
 const INSTRUCTION = "Translate every item in the JSON input above, following the system prompt. Answer only with the structured output."
+const MARKER_ORDER_RETRY_INSTRUCTION = [
+  "The items listed below have \"markerOrderRetry\": true. Each was translated before with its markers in a different order, and that translation was thrown away.",
+  "In your translation of each of these items, the markers must appear in exactly the order listed here, from left to right.",
+  "Rephrase the sentence if needed (split it, change the clause order or use another construction) so that this order holds, even if the result reads less naturally:",
+].join(" ")
 const AUTH_ERROR_PATTERN = /not logged in|please run \/login|invalid api key|oauth token|authentication[_ ]error/i
 
 const ClaudeSuccessSchema = z.object({
@@ -21,7 +26,7 @@ const ClaudeSuccessSchema = z.object({
   structured_output: ClaudeOutputSchema,
 })
 
-export function claudeArgs(config: HostConfig): string[] {
+export function claudeArgs(config: HostConfig, request: HostRequest): string[] {
   return [
     "-p",
     "--model", MODEL,
@@ -32,8 +37,15 @@ export function claudeArgs(config: HostConfig): string[] {
     "--setting-sources", "",
     "--no-session-persistence",
     "--system-prompt-file", config.systemPromptPath,
-    INSTRUCTION,
+    instructionFor(request),
   ]
+}
+
+function instructionFor(request: HostRequest): string {
+  const retries = request.items.filter((item) => item.markerOrderRetry)
+  if (retries.length === 0) return INSTRUCTION
+  const markerOrders = retries.map((item) => `- id ${item.id}: ${markerTokens(item.text).join(", ")}`)
+  return [INSTRUCTION, "", MARKER_ORDER_RETRY_INSTRUCTION, ...markerOrders].join("\n")
 }
 
 export function claudeInput(request: HostRequest): string {
@@ -59,7 +71,7 @@ export function parseClaudeOutput(run: ClaudeRun, requestedIds: number[]): HostR
 export function runClaude(request: HostRequest, config: HostConfig, abortSignal?: AbortSignal): Promise<HostResponse> {
   mkdirSync(config.workDir, { recursive: true })
   return new Promise((resolve) => {
-    const child = spawn(config.claudePath, claudeArgs(config), { cwd: config.workDir, windowsHide: true })
+    const child = spawn(config.claudePath, claudeArgs(config, request), { cwd: config.workDir, windowsHide: true })
     const stdout: string[] = []
     const stderr: string[] = []
     let timedOut = false

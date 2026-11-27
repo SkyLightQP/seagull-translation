@@ -23,13 +23,13 @@ function successStdout(items: unknown[]): string {
 
 describe("claudeArgs", () => {
   it("sonnet 5.5 모델과 도구 비활성 플래그를 넣고 --bare는 넣지 않는다", () => {
-    const args = claudeArgs(config)
+    const args = claudeArgs(config, request)
     expect(args).toEqual(expect.arrayContaining(["-p", "--model", "claude-sonnet-5-5", "--tools", "", "--strict-mcp-config", "--no-session-persistence"]))
     expect(args).not.toContain("--bare")
   })
 
   it("지시문 파일 경로와 JSON 스키마를 플래그 값으로 넘긴다", () => {
-    const args = claudeArgs(config)
+    const args = claudeArgs(config, request)
     expect(args[args.indexOf("--system-prompt-file") + 1]).toBe(config.systemPromptPath)
     expect(JSON.parse(args[args.indexOf("--json-schema") + 1] ?? "")).toMatchObject({ type: "object", required: ["items"] })
     expect(args[args.indexOf("--setting-sources") + 1]).toBe("")
@@ -39,6 +39,30 @@ describe("claudeArgs", () => {
 describe("claudeInput", () => {
   it("번역할 항목과 언어 정보를 stdin용 JSON으로 만든다", () => {
     expect(JSON.parse(claudeInput(request))).toEqual({ targetLang: "ko", sourceLang: "auto", pageLangHint: "en", items: [{ id: 0, text: "Get started" }] })
+  })
+})
+
+describe("표식 순서 재시도", () => {
+  const retryRequest: HostRequest = {
+    ...request,
+    items: [
+      { id: 0, text: "Get started" },
+      { id: 1, text: "The <0/> function returns a <1/> with a <2>body</2>", markerOrderRetry: true },
+    ],
+  }
+
+  it("재시도 항목이 없으면 지시문에 표식 순서 목록을 넣지 않는다", () => {
+    expect(claudeArgs(config, request).at(-1)).not.toMatch(/<\/?\d+\/?>/)
+  })
+
+  it("재시도 항목은 지시문에 id와 원문의 표식 순서를 그대로 적는다", () => {
+    const instruction = claudeArgs(config, retryRequest).at(-1) ?? ""
+    expect(instruction).toContain("1: <0/>, <1/>, <2>, </2>")
+    expect(instruction).not.toContain("0: ")
+  })
+
+  it("stdin JSON에도 markerOrderRetry 표시를 그대로 넘긴다", () => {
+    expect(JSON.parse(claudeInput(retryRequest)).items[1]).toEqual({ id: 1, text: "The <0/> function returns a <1/> with a <2>body</2>", markerOrderRetry: true })
   })
 })
 

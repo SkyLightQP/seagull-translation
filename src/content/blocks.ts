@@ -1,4 +1,4 @@
-import type { View } from "../shared/protocol"
+import { markerTokens, type View } from "../shared/protocol"
 
 const WRAPPING_INLINE_TAGS = new Set(["a", "abbr", "b", "cite", "dfn", "em", "i", "mark", "q", "s", "small", "span", "strong", "sub", "sup", "time", "u"])
 const PRESERVED_INLINE_TAGS = new Set(["code", "kbd", "samp", "var", "img", "svg", "br", "input", "button", "select", "math"])
@@ -9,7 +9,6 @@ const EXCLUDED_SELECTOR = [
 const LETTER = /\p{L}/u
 const NON_SPACE = /\S/
 const MARKER = /<\/?\d+\/?>/
-const MARKERS = /<\/?\d+\/?>/g
 
 type Piece =
   | { kind: "text"; node: Text }
@@ -74,8 +73,8 @@ export function applyTranslation(block: SerializedBlock, markedTranslation: stri
 }
 
 export function keepsMarkers(marked: string, markedTranslation: string): boolean {
-  const expected = marked.match(MARKERS) ?? []
-  const found = markedTranslation.match(MARKERS) ?? []
+  const expected = markerTokens(marked)
+  const found = markerTokens(markedTranslation)
   return found.length === expected.length && found.every((token, index) => token === expected[index])
 }
 

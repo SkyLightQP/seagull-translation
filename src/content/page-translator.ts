@@ -35,6 +35,7 @@ export function createPageTranslator(options: PageTranslatorOptions): PageTransl
   const inFlight = new Map<string, Priority>()
   const failed = new Map<string, TranslateError>()
   const attempts = new Map<string, number>()
+  const markerOrderRetries = new Set<string>()
   let runningBatches = 0
   let pumpScheduled = false
   let stopped = false
@@ -104,7 +105,7 @@ export function createPageTranslator(options: PageTranslatorOptions): PageTransl
       targetLang: options.targetLang,
       sourceLang: options.sourceLang,
       pageLangHint: options.pageLangHint,
-      items: texts.map((text, id) => ({ id, text })),
+      items: texts.map((text, id) => (markerOrderRetries.has(text) ? { id, text, markerOrderRetry: true } : { id, text })),
     }
   }
 
@@ -128,6 +129,7 @@ export function createPageTranslator(options: PageTranslatorOptions): PageTransl
     const rejected = cache.get(text)
     if (stopped || !rejected) return
     cache.delete(text)
+    if (error.kind === "marker-mismatch") markerOrderRetries.add(text)
     settleFailure(text, rejected.priority, error)
   }
 

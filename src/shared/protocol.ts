@@ -45,9 +45,15 @@ export const HostRequestSchema = z.object({
   targetLang: LangCodeSchema,
   sourceLang: SourceLangSettingSchema,
   pageLangHint: z.string().nullable(),
-  items: z.array(z.object({ id: z.number().int().nonnegative(), text: z.string() })),
+  items: z.array(z.object({ id: z.number().int().nonnegative(), text: z.string(), markerOrderRetry: z.boolean().optional() })),
 })
 export type HostRequest = z.infer<typeof HostRequestSchema>
+
+const MARKER_TOKENS = /<\/?\d+\/?>/g
+
+export function markerTokens(text: string): string[] {
+  return text.match(MARKER_TOKENS) ?? []
+}
 
 export const HostItemResultSchema = z.object({
   id: z.number().int(),

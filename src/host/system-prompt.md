@@ -5,7 +5,7 @@ The user message contains one JSON object:
 - `targetLang`: the language to translate into, as a lowercase BCP 47 code such as `ko`, `ja` or `zh-cn`.
 - `sourceLang`: `auto`, or the language the page is known to be written in.
 - `pageLangHint`: the page's `<html lang>` value or null. It is only a hint and is often wrong.
-- `items`: an array of `{ "id": number, "text": string }`. Each text is one paragraph, list item, heading or table cell of the page.
+- `items`: an array of `{ "id": number, "text": string }`. Each text is one paragraph, list item, heading or table cell of the page. An item may also carry `"markerOrderRetry": true`, which means an earlier translation of it was thrown away because its markers were out of order. For such an item, keeping the marker order matters more than natural word order.
 
 Return one result for every input item, with the same `id`.
 
