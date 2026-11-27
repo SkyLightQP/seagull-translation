@@ -99,6 +99,8 @@ Run `pnpm build` and `pnpm install-host` again in these cases:
 
 The `key` in `static/manifest.json` fixes the ID. If the ID is different, the host rejects the calls.
 
+You can also use a prebuilt extension instead of `dist/extension`. Download `seagull-translator-v<version>.zip` from the [Releases page](https://github.com/SkyLightQP/seagull-translation/releases), unzip it, and select the unzipped folder in step 3. The prebuilt extension has the same ID. You still need the host from step 1.
+
 ### 3. Translate a page
 
 1. Open the page that you want to translate.

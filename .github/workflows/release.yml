@@ -1,0 +1,70 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - release
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Read the version
+        id: version
+        run: |
+          manifest_version=$(node -p "require('./static/manifest.json').version")
+          package_version=$(node -p "require('./package.json').version")
+          if [ "$manifest_version" != "$package_version" ]; then
+            echo "::error::static/manifest.json is $manifest_version but package.json is $package_version. Set both to the same version."
+            exit 1
+          fi
+          echo "tag=v$manifest_version" >> "$GITHUB_OUTPUT"
+          echo "zip=seagull-translator-v$manifest_version.zip" >> "$GITHUB_OUTPUT"
+
+      - name: Stop if the version was already released
+        run: |
+          if gh release view "${{ steps.version.outputs.tag }}" > /dev/null 2>&1 || git ls-remote --exit-code --tags origin "refs/tags/${{ steps.version.outputs.tag }}" > /dev/null; then
+            echo "::error::${{ steps.version.outputs.tag }} already exists. Bump the version in static/manifest.json and package.json."
+            exit 1
+          fi
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm test
+
+      - run: pnpm typecheck
+
+      - run: pnpm build
+
+      - name: Zip the extension
+        run: cd dist/extension && zip -r "$GITHUB_WORKSPACE/${{ steps.version.outputs.zip }}" .
+
+      - name: Create the release
+        run: |
+          cat > release-notes.md <<EOF
+          Unzip \`${{ steps.version.outputs.zip }}\`, then load the folder with **Load unpacked** in \`chrome://extensions\`.
+
+          The extension needs the local Native Messaging host to translate. Clone this repository and run \`pnpm install\`, \`pnpm build\`, and \`pnpm install-host\` once. See the README for details.
+          EOF
+          gh release create "${{ steps.version.outputs.tag }}" "${{ steps.version.outputs.zip }}" \
+            --target "$GITHUB_SHA" \
+            --title "Seagull Translator ${{ steps.version.outputs.tag }}" \
+            --notes-file release-notes.md
