@@ -142,6 +142,7 @@ export function startSession(options: SessionOptions): Session {
   }
 
   function followPageChanges(mutations: MutationRecord[]): void {
+    if (mutations.some((mutation) => mutation.removedNodes.length > 0)) forgetDetachedBlocks()
     const changedRecords = new Set<BlockRecord>()
     for (const mutation of mutations) {
       const record = recordContaining(mutation.target)
@@ -152,6 +153,18 @@ export function startSession(options: SessionOptions): Session {
     }
     for (const record of changedRecords) restoreRewrittenBlock(record)
     scheduleStatus()
+  }
+
+  function forgetDetachedBlocks(): void {
+    for (const record of records.values()) {
+      if (record.element.isConnected) continue
+      records.delete(record.element)
+      nearViewport?.unobserve(record.element)
+      showOriginal(record)
+      const waiting = waitingByText.get(record.block.marked)
+      waiting?.delete(record)
+      if (waiting?.size === 0) waitingByText.delete(record.block.marked)
+    }
   }
 
   function recordContaining(node: Node): BlockRecord | undefined {
@@ -186,7 +199,7 @@ export function startSession(options: SessionOptions): Session {
   }
 
   function status(): PageStatus {
-    const all = [...records.values()]
+    const all = [...records.values()].filter((record) => record.element.isConnected)
     const counts = { pending: 0, translated: 0, skipped: 0, failed: 0 }
     for (const record of all) counts[record.state.kind]++
     return {

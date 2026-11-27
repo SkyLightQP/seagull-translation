@@ -185,6 +185,39 @@ describe("startSession", () => {
     expect(markedSends).toHaveLength(3)
   })
 
+  it("화면에서 빠진 블록은 상태의 전체 수와 실패 수에서 빠진다", async () => {
+    const send = vi.fn(async (request: HostRequest): Promise<HostResponse> => ({
+      ok: true,
+      items: request.items.map((item) => ({ id: item.id, sourceLang: asLangCode("en"), translation: item.text.includes("<0>") ? "표식 없음" : "안녕 세상", terms: [] })),
+    }))
+    const { session } = start(`<p>Hello world</p><section><p>Read the <a href="/docs">docs</a>.</p></section>`, send)
+    await vi.waitFor(() => expect(session.status()).toMatchObject({ total: 2, translated: 1, failed: 1 }))
+    document.querySelector("section")?.remove()
+    expect(session.status()).toMatchObject({ total: 1, translated: 1, failed: 0 })
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(session.status()).toMatchObject({ total: 1, translated: 1, failed: 0 })
+  })
+
+  it("단어장은 화면에 남은 번역 블록의 용어만 담는다", async () => {
+    const { session } = start(`<p>Hello world</p><section><p>Use the API.</p></section>`)
+    await vi.waitFor(() => expect(session.status().vocab).toHaveLength(1))
+    document.querySelector("section")?.remove()
+    expect(session.status().vocab).toEqual([])
+  })
+
+  it("빠졌다가 다시 붙은 블록은 원문 기준으로 다시 번역된다", async () => {
+    const { session, send } = start(`<p>Hello world</p>`)
+    await vi.waitFor(() => expect(session.status()).toMatchObject({ translated: 1 }))
+    const paragraph = document.querySelector("p")
+    if (!paragraph) throw new Error("no paragraph")
+    paragraph.remove()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    document.body.append(paragraph)
+    await vi.waitFor(() => expect(session.status()).toMatchObject({ total: 1, translated: 1, skipped: 0 }))
+    expect(paragraph.textContent).toBe("안녕 세상")
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
   it("치명적 오류는 상태에 남고 번역을 멈춘다", async () => {
     const send = vi.fn(async (): Promise<HostResponse> => ({ ok: false, error: { kind: "host-missing" } }))
     const { session } = start(`<p>Hello world</p>`, send)
