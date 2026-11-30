@@ -12,7 +12,7 @@ const MARKER = /<\/?\d+\/?>/
 
 type Piece =
   | { kind: "text"; node: Text }
-  | { kind: "wrap"; element: Element; texts: Text[] }
+  | { kind: "wrap"; element: Element; content: Element; pieces: Piece[] }
   | { kind: "opaque"; element: Element }
 
 type TextSlot = { nodes: Text[]; insert: (text: Text) => void }
@@ -126,14 +126,22 @@ function byDocumentOrder(first: Element, second: Element): number {
   return first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
 }
 
-function piecesOf(block: Element): Piece[] {
-  return [...block.childNodes].flatMap((node): Piece[] => {
+function piecesOf(parent: Element): Piece[] {
+  return [...parent.childNodes].flatMap((node): Piece[] => {
     if (node instanceof Text) return [{ kind: "text", node }]
     if (!(node instanceof Element)) return []
     const texts = isWrappingInline(node) ? wrappedTexts(node) : []
-    if (texts.some((text) => NON_SPACE.test(text.data))) return [{ kind: "wrap", element: node, texts }]
-    return [{ kind: "opaque", element: node }]
+    if (!texts.some((text) => NON_SPACE.test(text.data))) return [{ kind: "opaque", element: node }]
+    const content = innermostLoneWrapper(node)
+    return [{ kind: "wrap", element: node, content, pieces: piecesOf(content) }]
   })
+}
+
+function innermostLoneWrapper(element: Element): Element {
+  const meaningful = [...element.childNodes].filter((node) => node instanceof Element || (node instanceof Text && NON_SPACE.test(node.data)))
+  const [only] = meaningful
+  if (meaningful.length !== 1 || !(only instanceof Element) || !isWrappingInline(only)) return element
+  return innermostLoneWrapper(only)
 }
 
 function wrappedTexts(element: Element): Text[] {
@@ -156,21 +164,27 @@ function layoutOf(pieces: Piece[]): { slots: TextSlot[]; markers: Marker[] } {
   const slots: TextSlot[] = [{ nodes: [], insert: (text) => firstNode?.before(text) }]
   const markers: Marker[] = []
   let elementCount = 0
-  for (const piece of pieces) {
-    if (piece.kind === "text") {
-      slots.at(-1)?.nodes.push(piece.node)
-      continue
+  const lay = (levelPieces: Piece[]) => {
+    for (const piece of levelPieces) {
+      if (piece.kind === "text") {
+        slots.at(-1)?.nodes.push(piece.node)
+        continue
+      }
+      const number = elementCount++
+      const after = (text: Text) => piece.element.after(text)
+      if (piece.kind === "wrap") {
+        markers.push({ token: `<${number}>`, plain: "" })
+        slots.push({ nodes: [], insert: (text) => piece.content.prepend(text) })
+        lay(piece.pieces)
+        markers.push({ token: `</${number}>`, plain: "" })
+        slots.push({ nodes: [], insert: after })
+        continue
+      }
+      markers.push({ token: `<${number}/>`, plain: PRESERVED_INLINE_TAGS.has(piece.element.localName) ? (piece.element.textContent ?? "") : " " })
+      slots.push({ nodes: [], insert: after })
     }
-    const number = elementCount++
-    const after = (text: Text) => piece.element.after(text)
-    if (piece.kind === "wrap") {
-      markers.push({ token: `<${number}>`, plain: "" }, { token: `</${number}>`, plain: "" })
-      slots.push({ nodes: [...piece.texts], insert: (text) => piece.element.append(text) }, { nodes: [], insert: after })
-      continue
-    }
-    markers.push({ token: `<${number}/>`, plain: PRESERVED_INLINE_TAGS.has(piece.element.localName) ? (piece.element.textContent ?? "") : " " })
-    slots.push({ nodes: [], insert: after })
   }
+  lay(pieces)
   return { slots, markers }
 }
 

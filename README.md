@@ -8,6 +8,10 @@
 
 ## Overview
 
+<p align="center">
+	<img src="./screenshot.png" alt="Screenshot of the extension" width="300">
+</p>
+
 Seagull Translator is a Chrome extension for people who read English documentation and want to study English at the same time. Pages stay in their original language until you ask for a translation. When you click the toolbar icon, a popup opens and the current tab is translated into Korean.
 
 - Paragraphs on screen are translated first, then the rest of the page.

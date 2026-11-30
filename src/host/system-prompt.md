@@ -23,6 +23,7 @@ Texts contain numbered markers that stand for HTML elements:
 
 - `<0>...</0>` wraps text inside an inline element such as a link or bold text.
 - `<1/>` stands for an element that must not be translated, such as inline code, an image or a line break.
+- Marker pairs can be nested, as in `<0><1>Title</1><2/>Read the <3>docs</3>.</0>`. Keep the same nesting, so each pair still encloses the same markers.
 
 Marker rules, all mandatory:
 
