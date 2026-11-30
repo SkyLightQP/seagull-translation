@@ -15,6 +15,8 @@ function serialized(markup: string) {
   return block
 }
 
+const EMAIL_ARTICLE = `<div><span><a href="#title"><span><strong>Labs, streaming free (Sponsor)</strong></span></a><br><br><span>Labs stream live. <a href="#watch"><span>Watch free</span></a>.</span></span></div>`
+
 beforeEach(() => {
   document.body.innerHTML = ""
 })
@@ -30,8 +32,17 @@ describe("serializeBlock", () => {
     expect(serializeBlock(p)?.original).toBe("Read the docs or run npm i.")
   })
 
-  it("중첩 인라인은 바깥 요소만 표식으로 남긴다", () => {
-    expect(serialized(`<p>x <a href="#">y <b>z</b></a></p>`).marked).toBe("x <0>y z</0>")
+  it("중첩 인라인은 안쪽 요소도 표식으로 남긴다", () => {
+    expect(serialized(`<p>x <a href="#">y <b>z</b></a></p>`).marked).toBe("x <0>y <1>z</1></0>")
+  })
+
+  it("텍스트 없이 하나만 감싸는 인라인 요소는 표식 하나로 합친다", () => {
+    expect(serialized(`<p>x <a href="#"> <span><b>y</b></span> </a></p>`).marked).toBe("x <0>y</0>")
+  })
+
+  it("인라인 요소 안의 줄바꿈과 링크도 표식으로 남긴다", () => {
+    const block = serialized(EMAIL_ARTICLE)
+    expect(block.marked).toBe("<0><1>Labs, streaming free (Sponsor)</1><2/><3/><4>Labs stream live. <5>Watch free</5>.</4></0>")
   })
 
   it("공백은 하나로 줄이고 앞뒤 공백은 지운다", () => {
@@ -84,6 +95,18 @@ describe("applyTranslation", () => {
     expect(p.querySelector("code")).toBe(code)
     expect(code?.textContent).toBe("npm i")
     expect(p.textContent).toBe("문서를 읽거나 npm i을 실행하세요.")
+  })
+
+  it("인라인 요소 안의 제목 링크와 본문 링크에 각자 번역이 들어간다", () => {
+    const div = html(EMAIL_ARTICLE)
+    const [titleLink, bodyLink] = div.querySelectorAll("a")
+    const block = serializeBlock(div)
+    if (!block || !titleLink || !bodyLink) throw new Error("no block")
+    expect(applyTranslation(block, "<0><1>실습, 무료 스트리밍 (스폰서)</1><2/><3/><4>실습이 생중계됩니다. <5>무료로 시청하세요</5>.</4></0>").ok).toBe(true)
+    expect(titleLink.textContent).toBe("실습, 무료 스트리밍 (스폰서)")
+    expect(bodyLink.textContent).toBe("무료로 시청하세요")
+    expect(div.querySelectorAll("br")).toHaveLength(2)
+    expect(div.textContent).toBe("실습, 무료 스트리밍 (스폰서)실습이 생중계됩니다. 무료로 시청하세요.")
   })
 
   it("요소 사이에 텍스트 노드가 없으면 새 텍스트 노드만 더한다", () => {
